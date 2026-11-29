@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>纸飞机模拟器</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+html, body { margin: 0; }
+/* 布局: 顶部标签栏 + 每个标签一个两栏工作台 (主视图 | 控制栏), 窄屏改为单栏 */
+:root {
+  --bg: #E8ECF0; --panel: #FFFFFF; --panel-2: #F3F5F8; --ink: #16202B; --muted: #566577; --line: #D3DAE2;
+  --accent: #2C47C6; --accent-ink: #FFFFFF; --accent-soft: #E3E8FB;
+  --paper: #FBFAF6; --sky: #D5E1EC; --ground: #DCE2E7; --grid: #B6C1CC;
+  --good: #1D7F47; --warn: #A86A0F; --bad: #BF3A33;
+  --series-1: #257de0; --series-2: #f47230;
+  --f-display: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0D1217; --panel: #151C24; --panel-2: #1B232D; --ink: #E2E8EE; --muted: #8E9BAA; --line: #2A3542;
+  --accent: #8D9DFF; --accent-ink: #0D1217; --accent-soft: #232C4A;
+  --paper: #E9E6DD; --sky: #16212D; --ground: #121A21; --grid: #2C3947;
+  --good: #4CC17E; --warn: #E0A84A; --bad: #EE7369;
+  --series-1: #338ced; --series-2: #e76624; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0D1217; --panel: #151C24; --panel-2: #1B232D; --ink: #E2E8EE; --muted: #8E9BAA; --line: #2A3542;
+  --accent: #8D9DFF; --accent-ink: #0D1217; --accent-soft: #232C4A;
+  --paper: #E9E6DD; --sky: #16212D; --ground: #121A21; --grid: #2C3947;
+  --good: #4CC17E; --warn: #E0A84A; --bad: #EE7369;
+  --series-1: #338ced; --series-2: #e76624; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--f-body); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 17px; font-weight: 600; }
+h3 { font-size: 14px; font-weight: 600; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1320px; margin: 0 auto; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 30px; height: 30px; flex: none; }
+.brand h1 { font-size: 19px; font-weight: 700; }
+.brand small { display: block; font-size: 11px; color: var(--muted); font-family: var(--f-mono); letter-spacing: 0.04em; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-left: auto; }
+.tabs a { text-decoration: none; color: var(--muted); padding: 7px 12px; border-radius: 8px; white-space: nowrap; font-weight: 500; }
+.tabs a .ph { font-family: var(--f-mono); font-size: 10px; margin-right: 6px; color: var(--muted); letter-spacing: 0.06em; }
+.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.tabs a[aria-current="page"] .ph { color: var(--accent); }
+
+main { max-width: 1320px; margin: 0 auto; padding-block: 16px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 960px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.eyebrow { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.viewport { position: relative; width: 100%; height: clamp(300px, 58vw, 560px); border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--sky); }
+.viewport canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.hud { position: absolute; left: 10px; top: 10px; display: grid; grid-template-columns: repeat(5, auto); gap: 4px 14px; background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; pointer-events: none; }
+.hud div { display: flex; flex-direction: column; }
+.hud span { font-size: 10px; color: var(--muted); }
+.hud b { font-family: var(--f-mono); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.camsw { position: absolute; right: 10px; top: 10px; display: flex; gap: 2px; background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.camsw button { border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.camsw button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.vhint { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--muted); pointer-events: none; }
+@media (max-width: 560px) { .hud { grid-template-columns: repeat(3, auto); } .camsw { top: auto; bottom: 8px; } .vhint { display: none; } }
+
+.playbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.playbar input[type=range] { flex: 1 1 160px; min-width: 120px; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.big { padding: 10px 22px; font-size: 15px; }
+.btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel-2); padding: 6px 10px; cursor: pointer; font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+select, input[type=text] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.sl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.sl label { font-size: 13px; }
+.sl output { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sl input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.sl .hint { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+.sls { display: flex; flex-direction: column; gap: 10px; }
+.sls:empty { display: none; }
+.checks { display: flex; flex-direction: column; gap: 10px; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; line-height: 1.4; }
+.checks input { margin-top: 3px; accent-color: var(--accent); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.stat { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; background: var(--panel-2); border-radius: 8px; min-width: 0; }
+.stat span { font-size: 11.5px; color: var(--muted); }
+.stat b { font-family: var(--f-mono); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat b small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.stat.hero b { font-size: 26px; color: var(--accent); }
+
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 500; border: 1px solid currentColor; }
+.chip.good { color: var(--good); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+.chip i { font-style: normal; font-family: var(--f-mono); font-weight: 700; }
+.note { font-size: 12.5px; color: var(--muted); }
+.callout { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--panel-2); border-radius: 0 8px 8px 0; font-size: 13px; }
+
+.chartbox { position: relative; }
+.chartbox canvas { display: block; width: 100%; height: 220px; touch-action: pan-y; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--c); vertical-align: middle; margin-right: 6px; }
+.legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 12px; font-family: var(--f-mono); white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); z-index: 2; }
+.charts2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 700px) { .charts2 { grid-template-columns: minmax(0, 1fr); } }
+
+#foldc { display: block; width: 100%; background: var(--panel-2); border-radius: 8px; touch-action: pan-y; }
+#foldc.editing { touch-action: none; cursor: crosshair; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; counter-reset: st; }
+.steps li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--panel-2); border-radius: 8px; font-size: 13px; }
+.steps li::before { counter-increment: st; content: counter(st); font-family: var(--f-mono); font-size: 11px; color: var(--muted); width: 18px; }
+.steps li .mono { color: var(--muted); font-size: 11.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps li button { border: 0; background: transparent; cursor: pointer; color: var(--muted); padding: 2px 6px; border-radius: 6px; }
+.steps li button:hover { color: var(--bad); background: var(--panel); }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tag.m { background: transparent; border: 1px dashed var(--accent); }
+.prev3d { height: 240px; border-radius: 8px; overflow: hidden; background: var(--sky); }
+.prev3d canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.hintbar { font-size: 13px; padding: 8px 10px; background: var(--accent-soft); color: var(--accent); border-radius: 8px; }
+
+.tblwrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 4px; background: var(--series-1); min-width: 2px; }
+tr.best td:first-child { font-weight: 600; }
+
+.prose { max-width: 72ch; display: flex; flex-direction: column; gap: 12px; }
+.prose p, .prose li { font-size: 14.5px; }
+.prose ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.eq { font-family: var(--f-mono); font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; line-height: 1.7; }
+.lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 960px) { .lab-grid { grid-template-columns: minmax(0, 1fr); } }
+.optbest { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+.optbest canvas { width: 100%; height: auto; background: var(--panel-2); border-radius: 8px; }
+@media (max-width: 560px) { .optbest { grid-template-columns: minmax(0, 1fr); } }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; vertical-align: -2px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 29 4 20 28 15 18Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/><path d="M29 4 15 18" stroke="var(--accent)" stroke-width="1.6"/></svg>
+    <div><h1>纸飞机模拟器</h1><small>6-DOF · VLM · FLEX · UNSTEADY</small></div>
+  </div>
+  <nav class="tabs" aria-label="页面">
+    <a href="#fly" data-tab="fly"><span class="ph">P1</span>试飞</a>
+    <a href="#fold" data-tab="fold"><span class="ph">P2</span>折纸工坊</a>
+    <a href="#lab" data-tab="lab"><span class="ph">P2</span>研究实验室</a>
+    <a href="#model" data-tab="model">物理模型</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- ================= 试飞 ================= -->
+<section id="view-fly" data-view="fly">
+  <div class="grid2">
+    <div class="col">
+      <div class="viewport" id="vp">
+        <canvas id="c3d" aria-label="三维飞行视图"></canvas>
+        <div class="hud" aria-live="off">
+          <div><span>时间</span><b id="h-t">0.00 s</b></div>
+          <div><span>空速</span><b id="h-v">–</b></div>
+          <div><span>高度</span><b id="h-h">–</b></div>
+          <div><span>距离</span><b id="h-d">–</b></div>
+          <div><span>攻角</span><b id="h-a">–</b></div>
+        </div>
+        <div class="camsw" id="camsw">
+          <button data-cam="chase" aria-pressed="true">追踪</button>
+          <button data-cam="side" aria-pressed="false">侧视</button>
+          <button data-cam="launch" aria-pressed="false">发射点</button>
+          <button data-cam="orbit" aria-pressed="false">环绕</button>
+        </div>
+        <div class="vhint">拖动旋转视角 · 滚轮或双指缩放</div>
+      </div>
+      <div class="playbar">
+        <button class="btn primary big" id="btnFly">起飞</button>
+        <button class="btn" id="btnPlay">暂停</button>
+        <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="回放进度">
+        <select id="pspeed" aria-label="回放速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>本次飞行</h2><span class="sub" id="flyNote">按“起飞”开始。整个飞行先完整计算，再按真实时间回放。</span></div>
+        <div class="stats" id="results">
+          <div class="stat hero"><span>滞空时间</span><b id="r-T">–</b></div>
+          <div class="stat"><span>飞行距离</span><b id="r-d">–</b></div>
+          <div class="stat"><span>最高高度</span><b id="r-h">–</b></div>
+          <div class="stat"><span>平均下沉率</span><b id="r-s">–</b></div>
+          <div class="stat"><span>距离 / 出手高度</span><b id="r-g">–</b></div>
+          <div class="stat"><span>结束</span><b id="r-e" style="font-size:15px">–</b></div>
+          <div class="stat"><span>撞墙 / 天花板</span><b id="r-hit">–</b></div>
+          <div class="stat"><span>机翼最大弯曲</span><b id="r-flex">–</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>侧视轨迹</h2><div class="legend" id="profLegend"></div></div>
+        <div class="chartbox"><canvas id="profC" height="220"></canvas><div class="tip" id="profTip" hidden></div></div>
+        <p class="note">高度对水平距离，两轴同比例。上次飞行用虚线保留，方便对比调整前后的效果。</p>
+      </div>
+    </div>
+
+    <aside class="col">
+      <div class="card">
+        <div class="card-h"><h2>机型</h2><a href="#fold" class="sub">在折纸工坊修改</a></div>
+        <select id="designSel" aria-label="选择机型"></select>
+        <p class="sub" id="designNote"></p>
+        <div id="trimChip"></div>
+        <dl class="kv" id="designKv"></dl>
+      </div>
+      <div class="card">
+        <h2>投掷</h2>
+        <div class="row" id="launchPresets">
+          <button class="btn" data-lp="0">轻推</button>
+          <button class="btn" data-lp="1">平抛</button>
+          <button class="btn" data-lp="2">用力投</button>
+          <button class="btn" data-lp="3">高抛滞空</button>
+        </div>
+        <div class="sls" id="launchSl"></div>
+      </div>
+      <div class="card">
+        <h2>场地与空气</h2>
+        <div class="sl"><label for="roomSel">场地</label><output></output>
+          <select id="roomSel" style="grid-column:1/-1">
+            <option value="none">室外（无墙壁）</option>
+            <option value="living">客厅 6 × 4 m，层高 2.6 m</option>
+            <option value="class">教室 9 × 7 m，层高 3.2 m</option>
+            <option value="gym">体育馆 40 × 25 m，高 12 m</option>
+          </select></div>
+        <div class="sls" id="envSl"></div>
+        <p class="note">空气密度 1.204 kg/m³（20 °C，海平面）。湍流按 Ornstein–Uhlenbeck 过程生成，时间尺度 0.6 s，每次起飞换一个随机种子。</p>
+      </div>
+      <div class="card">
+        <h2>物理选项</h2>
+        <div class="checks">
+          <label><input type="checkbox" id="phFlex" checked> <span><b>纸张弹性</b><br><span class="sub">折痕作为弹性铰链：机翼受力上弯、升降舵被气流压平</span></span></label>
+          <label><input type="checkbox" id="phUns" checked> <span><b>非定常气动</b><br><span class="sub">Wagner 环量滞后与动态失速</span></span></label>
+          <label><input type="checkbox" id="phGround" checked> <span><b>地面效应</b><br><span class="sub">镜像涡格法，按每个面元离地高度计算</span></span></label>
+        </div>
+        <div class="sls" id="errSl"></div>
+        <p class="note" id="physNote">全部关闭时就是第一版的刚体准定常模型，可以用来对比每项效应的影响。</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= 折纸工坊 ================= -->
+<section id="view-fold" data-view="fold" hidden>
+  <div class="grid2">
+    <div class="col">
+      <div class="card">
+        <div class="card-h"><h2>折痕编辑</h2><span class="sub">左右对称：只编辑上半张，下半张自动镜像</span></div>
+        <div class="row">
+          <button class="btn primary" id="fAdd">添加折痕</button>
+          <div class="seg" id="fMode"><button data-m="valley" aria-pressed="true">谷折</button><button data-m="mountain" aria-pressed="false">山折</button></div>
+          <button class="btn" id="fUndo">撤销</button>
+          <button class="btn" id="fClear">清空</button>
+          <select id="fPreset" aria-label="从预设开始"></select>
+        </div>
+        <div class="hintbar" id="fHint">点“添加折痕”，在纸上点两个点确定折线，再点要翻折过去的那一侧。靠近顶点和边会自动吸附。</div>
+        <canvas id="foldc" height="360" aria-label="折纸平面图"></canvas>
+        <div class="legend" id="foldLegend">
+          <span style="--c: var(--ink)">纸层（越深层数越多）</span>
+          <span class="dash" style="--c: var(--accent)">机翼折线 / 升降舵 / 小翼</span>
+          <span style="--c: var(--bad)">重心</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>折叠步骤</h2><span class="sub" id="stepCount"></span></div>
+        <ol class="steps" id="stepList"></ol>
+        <p class="note">每一步把折线一侧的所有纸层一起翻过去（谷折翻到上面，山折翻到下面）。最后沿中线对折、按右侧“成形”参数折出机身和机翼。</p>
+      </div>
+    </div>
+    <aside class="col">
+      <div class="card">
+        <div class="card-h"><h2>立体预览</h2><span class="sub">拖动旋转</span></div>
+        <div class="prev3d"><canvas id="c3p"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>纸张</h2>
+        <select id="sheetSel" aria-label="纸张"></select>
+        <div class="sls" id="paperSl"></div>
+      </div>
+      <div class="card">
+        <h2>成形</h2>
+        <div class="sls" id="shapeSl"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>静态分析</h2><span id="foldChip"></span></div>
+        <dl class="kv" id="foldKv"></dl>
+        <p class="note" id="foldAdvice"></p>
+      </div>
+      <div class="card">
+        <h2>保存与试飞</h2>
+        <div class="row"><input type="text" id="saveName" placeholder="给你的设计起个名字" style="flex:1 1 140px"><button class="btn" id="btnSave">保存</button></div>
+        <button class="btn primary" id="btnToFly">去试飞</button>
+        <p class="note" id="saveNote">保存的设计只存在这台设备的浏览器里。</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= 研究实验室 ================= -->
+<section id="view-lab" data-view="lab" hidden>
+  <div class="col">
+    <div class="card">
+      <div class="card-h"><h2>当前机型的气动特性</h2><span class="sub" id="labDesign"></span></div>
+      <div class="charts2">
+        <div><h3>升阻比 L/D 随攻角</h3><div class="chartbox"><canvas id="ldC" height="220"></canvas><div class="tip" id="ldTip" hidden></div></div></div>
+        <div><h3>俯仰力矩系数 Cm 随攻角</h3><div class="chartbox"><canvas id="cmC" height="220"></canvas><div class="tip" id="cmTip" hidden></div></div></div>
+      </div>
+      <p class="callout" id="labTrim"></p>
+    </div>
+
+    <div class="lab-grid">
+      <div class="card">
+        <div class="card-h"><h2>机型对比</h2><button class="btn" id="btnCmp">用当前投掷条件对比</button></div>
+        <div class="tblwrap"><table id="cmpT"><thead><tr><th>机型</th><th class="num">滞空 s</th><th></th><th class="num">距离 m</th><th class="num">配平 L/D</th><th class="num">下沉 m/s</th></tr></thead><tbody></tbody></table></div>
+        <p class="note">所有机型用同一次投掷：<span id="cmpLaunch"></span></p>
+      </div>
+      <div class="card">
+        <h2>滞空时间由什么决定</h2>
+        <div class="eq">稳定滑翔下沉率  w = √(2W / ρS) · C_D / C_L^1.5
+滞空时间        T ≈ h / w   （h 为出手高度）</div>
+        <p>想飞得久，要同时做到三件事：</p>
+        <ul class="prose" style="max-width:none">
+          <li><b>翼载荷 W/S 小</b>：同一张纸，翼面越大、越少叠在机身里，下沉越慢。</li>
+          <li><b>在 C_L^1.5/C_D 最大的攻角配平</b>：通常比最大升阻比的攻角大几度，靠升降舵上翘和重心位置决定。</li>
+          <li><b>纵向稳定</b>：重心在中性点之前（静稳定裕度为正），否则会俯仰振荡、失速或翻滚。机头多折几层、夹回形针都是在前移重心。</li>
+        </ul>
+        <p class="note" id="labLoad"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>寻找滞空最久的折法</h2><span class="sub">交叉熵优化：每代 16 个候选，每个都完整模拟一次飞行</span></div>
+      <div class="row">
+        <select id="optSpace" aria-label="搜索范围">
+          <option value="full">全参数化折法（纸张方向、折角、机头卷折、成形、配重）</option>
+          <option value="tune">保留当前折痕，只优化成形与配重</option>
+        </select>
+        <label class="row" style="gap:6px"><input type="checkbox" id="optRobust"> 考虑投掷误差与湍流（每个候选飞 3 次）</label>
+      </div>
+      <div class="sls" id="optSl" style="max-width:420px"></div>
+      <div class="row"><button class="btn primary" id="btnOpt">开始优化</button><button class="btn" id="btnOptStop" disabled>停止</button><span class="sub" id="optStatus">投掷条件取自“试飞”页。</span></div>
+      <div class="legend"><span style="--c: var(--series-1)">每代最佳</span><span style="--c: var(--series-2)">每代平均</span></div>
+      <div class="chartbox"><canvas id="optC" height="220"></canvas><div class="tip" id="optTip" hidden></div></div>
+      <div class="optbest" id="optBest" hidden>
+        <canvas id="optThumb" width="400" height="300"></canvas>
+        <div class="col" style="gap:10px">
+          <h3 id="optBestTitle"></h3>
+          <dl class="kv" id="optKv"></dl>
+          <div class="row"><button class="btn primary" id="btnOptFly">载入并试飞</button><button class="btn" id="btnOptEdit">在工坊中查看</button></div>
+          <p class="note" id="optInsight"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 物理模型 ================= -->
+<section id="view-model" data-view="model" hidden>
+  <div class="card prose" style="max-width:none">
+    <div class="prose">
+      <span class="eyebrow">模型说明</span>
+      <h2>从一张纸到一条飞行轨迹</h2>
+      <p>模拟器不使用任何“机型系数表”。每一架飞机的气动力都直接从折出来的几何形状计算，所以随便怎么折，都能飞。</p>
+
+      <h3>1. 折纸几何</h3>
+      <p>纸张按左右对称处理，只追踪半张纸。每一步折叠用直线把所有纸层分成两侧，把一侧整体镜像翻转，记录新的层序。越过中线的纸等价于另一半镜像过来的纸。最后按“成形”参数沿中线对折：机身两片成 V 形，机翼绕机翼折线转到指定上反角，可选升降舵上翘和翼尖小翼。</p>
+
+      <h3>2. 质量与惯量</h3>
+      <p>以 5 mm 网格采样纸张，统计每个网格的层数，得到质量分布（80 g/m² 的 A4 为 4.99 g），再算出重心和完整的 3×3 惯量张量。回形针作为点质量加在机身底部。</p>
+
+      <h3>3. 附着流：涡格法</h3>
+      <p>机翼平面形状按展向分条、弦向分 5 格，铺上马蹄涡，在每格 3/4 弦长处满足无穿透条件，解线性方程组得到环量分布。它给出这个平面形状真实的升力线斜率 C_Lα 和压力中心位置。三角翼、矩形翼、带切角的机翼都按各自的形状求解，没有经验假设。</p>
+      <div class="eq">矩形翼验证:  AR 0.7 → C_Lα 1.11 /rad   (Helmbold 1.07)
+             AR 2   → 2.57          (2.60)
+             AR 6   → 4.35          (4.53)</div>
+
+      <h3>4. 每个面元的局部气动力</h3>
+      <p>纸面被分成约 200 个面元。每一步积分都用面元自己的来流速度（含机体转动 ω×r 和阵风）算局部攻角，所以俯仰、滚转、偏航阻尼，以及上反角带来的横向稳定性都是自然出现的，不需要单独的稳定导数。</p>
+      <div class="eq">法向力  C_N = (1−σ)·[K_p sinα cosα + K_v sin²α] + σ·1.2 sinα
+摩擦    C_f = 2 × 1.328 / √Re + 0.010      (双面层流 Blasius + 边缘与纸面粗糙)
+σ(α)    失速混合函数，失速角随展弦比增大而提前 (低展弦比平板失速推迟)</div>
+      <ul>
+        <li><b>K_p</b> 来自涡格法；附着流压力按涡格载荷分布放在面元上，分离后改为均匀分布（压力中心后移到面积中心），这正是纸飞机失速后低头的原因。</li>
+        <li><b>K_v</b> 是 Polhamus 前缘涡升力，按前缘后掠角开启。飞镖这类大后掠三角翼在大攻角下的额外升力来自这里。</li>
+        <li><b>前缘吸力</b>：剪出来的锐边基本没有吸力，折出来的圆钝前缘能恢复一部分。只考虑法向力时，模型给出 AR 1 平板最大升阻比约 4.0，AR 2 约 5.2，与低雷诺数平板风洞实验相符（Pelletier &amp; Mueller, 2000）。</li>
+      </ul>
+
+      <h3>5. 运动方程</h3>
+      <p>六自由度刚体，状态为位置、四元数姿态、机体系速度和角速度，四阶 Runge–Kutta 积分，步长 2 ms。纸飞机只有几克，周围被带动的空气质量与它自身同一量级，所以质量矩阵里加入了沿每个面元法向的附加质量（Kirchhoff 方程的形式，参考 Andersen, Pesavento &amp; Wang 2005 对下落纸片的研究）。定常附加质量效应已经包含在定常气动力里，不重复计入。</p>
+      <div class="eq">(M_rigid + M_added) · d/dt[v, ω] = [F_aero + F_grav − ω×(m v),  M_aero − ω×(I ω)]</div>
+
+      <h3>6. 纸张弹性：折痕铰链</h3>
+      <p>纸飞机最软的地方是折痕。模型把机翼根部折痕和升降舵折痕当作弹性铰链：刚度 κ ≈ 0.05 N·m/m/rad（80 g/m² 复印纸），随纸厚三次方变化，沿折痕长度和纸层数叠加。</p>
+      <ul>
+        <li><b>机翼根部</b>：完整的动力学自由度，转动惯量包括纸的质量和被带动的空气。气动力矩、惯性卸载（机翼自身质量也在加速）、弹簧和材料阻尼共同决定偏转。机翼摆动本身也改变每个面元的来流，所以气动阻尼和颤振都会自然出现。</li>
+        <li><b>升降舵</b>：固有频率远高于飞行运动（几百 rad/s），按准静态处理：每一步让气动力矩与折痕弹簧平衡。速度越快，上翘的升降舵被压得越平，这就是纸飞机“高速低头、低速抬头”的速度稳定性来源之一。</li>
+      </ul>
+      <div class="eq">J θ̈ = M_aero + (r_cm − r_a) × (−m_wing F_aero / m) − k (θ − θ_rest) − c θ̇</div>
+
+      <h3>7. 非定常气动</h3>
+      <p>每个面元有 3 个额外状态。前两个用 Jones 对 Wagner 函数的两项指数近似，让附着流环量滞后于攻角变化；第三个是分离程度，按约 1.5 倍弦长/速度的时间常数追赶静态值，模拟动态失速的迟滞。快速拉起时升力会短暂超过静态失速值，失速后的恢复也会延后。</p>
+      <div class="eq">ẋ₁ = (2V/c)·0.0455·(0.165·α − x₁)      ẋ₂ = (2V/c)·0.3·(0.335·α − x₂)
+α_e = 0.5·α + x₁ + x₂                    σ̇ = (σ_static(α_e) − σ) · V / (1.5 c)</div>
+
+      <h3>8. 地面效应与室内场地</h3>
+      <p>建模时用镜像涡（在地面下方放一套反向的马蹄涡）求出 5 个离地高度下的升力线斜率，飞行中按每个面元的实际离地高度插值。所以贴地飞行时升力增加、诱导阻力减小，侧倾贴地时还会出现滚转力矩。线性理论在极近地面会高估，因此增益上限取 2 倍。</p>
+      <p>室内场地的墙壁和天花板用冲量法碰撞：恢复系数 0.25，摩擦系数 0.4，作用在外形包络点上，所以撞击会同时改变速度和转动。</p>
+
+      <h3>9. 制作误差</h3>
+      <p>每次起飞按设定的标准差随机生成左右机翼上反角和左右升降舵角的偏差，它们也是折痕弹簧的静止位置。可以用来测试一个设计对手工误差有多敏感。</p>
+
+      <h3>10. 仍然存在的局限</h3>
+      <ul>
+        <li>纸面本身仍是刚性平板，只有折痕会弯。真实纸张在大载荷下会整片弯曲、扭转，这需要板壳有限元。</li>
+        <li>升降舵用准静态处理，捕捉不到升降舵自身的高频颤振。</li>
+        <li>涡格法只在建模时按平面形状求解；非定常效应用每个面元的指示函数近似，没有自由尾迹，也没有机翼之间、机翼与尾迹之间的相互作用。</li>
+        <li>纸张的折痕刚度因纸而异，而且会随使用次数变软；κ 只取了量级合理的典型值。</li>
+      </ul>
+      <p class="note">参考：吉尼斯纸飞机滞空纪录约 29.2 s（户田拓夫，2010，室内高抛）。本模拟器的“高抛滞空”预设可以用来研究这种投法。</p>
+
+      <h3>路线图</h3>
+      <ul>
+        <li>整片纸面的弹性（板壳有限元 + 气动耦合）</li>
+        <li>非平折的三维折法（任意折痕图与折叠角）</li>
+        <li>自由尾迹的非定常涡格法（UVLM）</li>
+        <li>用实测数据标定折痕刚度和气动参数</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
