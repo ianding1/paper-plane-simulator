@@ -312,7 +312,7 @@ class LineChart {
       const sx = (x1 - x0) / pw, sy = (y1 - y0) / ph, s = Math.max(sx, sy); x1 = x0 + s * pw; y1 = y0 + s * ph;
     }
     const nice = (a, b, n) => { const raw = (b - a) / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag, st = (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag; return st; };
-    const xs = nice(x0, x1, Math.max(3, Math.floor(pw / 70))), ys = nice(y0, y1, 4);
+    const xs = o.xInt ? Math.max(1, nice(x0, x1, Math.max(3, Math.floor(pw / 70)))) : nice(x0, x1, Math.max(3, Math.floor(pw / 70))), ys = nice(y0, y1, 4);
     if (!o.equal) { y0 = Math.floor(y0 / ys) * ys; y1 = Math.ceil(y1 / ys) * ys; }
     const X = v => L + (v - x0) / (x1 - x0) * pw, Y = v => Tp + (1 - (v - y0) / (y1 - y0)) * ph;
     x.font = '11px "JetBrains Mono", monospace'; x.lineWidth = 1;
@@ -654,7 +654,7 @@ function init() {
   profChart = new LineChart($('#profC'), $('#profTip'), { equal: true, xLabel: '水平距离 m', yLabel: '高度 m', yMin: 0, xMin: 0, empty: '还没有飞行记录', tipX: v => '距离 ' + fmt(v, 2) + ' m', tipFmt: p => '高 ' + fmt(p[1], 2) + ' m' });
   ldChart = new LineChart($('#ldC'), $('#ldTip'), { xLabel: '攻角 °', yLabel: 'L/D', zero: true, tipX: v => '攻角 ' + fmt(v, 1) + '°', tipFmt: p => fmt(p[1], 2) });
   cmChart = new LineChart($('#cmC'), $('#cmTip'), { xLabel: '攻角 °', xLabel2: '正值抬头', yLabel: 'Cm', zero: true, tipX: v => '攻角 ' + fmt(v, 1) + '°', tipFmt: p => fmt(p[1], 3) });
-  optChart = new LineChart($('#optC'), $('#optTip'), { xLabel: '代', yLabel: '滞空 s', yMin: 0, empty: '点“开始优化”后，这里显示每一代的进展', tipX: v => '第 ' + Math.round(v) + ' 代', tipFmt: p => fmt(p[1], 2) + ' s', xFmt: v => Math.round(v) });
+  optChart = new LineChart($('#optC'), $('#optTip'), { xLabel: '代', yLabel: '滞空 s', yMin: 0, empty: '点“开始优化”后，这里显示每一代的进展', tipX: v => '第 ' + Math.round(v) + ' 代', tipFmt: p => fmt(p[1], 2) + ' s', xFmt: v => Math.round(v), xInt: true });
   try { view = createMainView(); prev = createPreview(); } catch (e) { $('#vp').insertAdjacentHTML('beforeend', '<p class="hintbar" style="position:absolute;inset:auto 10px 10px">这个浏览器无法启动 WebGL，三维视图不可用；计算和图表仍然可用。</p>'); }
   rebuild();
   $('#cmpLaunch').textContent = launchText();

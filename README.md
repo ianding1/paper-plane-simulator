@@ -24,6 +24,12 @@
 - 静态分析：配平攻角、升阻比、静稳定裕度、稳定滑翔下沉率，以及修改建议
 - 机型对比，以及用交叉熵方法搜索滞空最久的折法
 
+## 在线试用
+
+https://ianding1.github.io/paper-plane-simulator/
+
+每次推送到 `main` 都会自动测试并部署（`.github/workflows/pages.yml`）。
+
 ## 运行
 
 不需要安装依赖。三维视图用到的 three.js 从 cdnjs 加载，需要联网。
